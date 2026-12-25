@@ -1,0 +1,68 @@
+# shadow-ui
+
+一组基于 Jetpack Compose Foundation 的 Android 组件。首个使用者是 [XGO](https://github.com/EggFine/XGO)。界面使用自己的颜色、排版和交互，不需要 Material 组件或 MIUIX，也没有 LSPosed 依赖。
+
+## 组件
+
+| 组件 | 用途 |
+| --- | --- |
+| `ShadowTheme`、`ShadowText` | 明暗配色、字体层级和主题过渡 |
+| `ShadowSection`、`ShadowRow`、`ShadowDivider` | 设置分组、图标插槽、说明与操作 |
+| `ShadowSwitchRow`、`ShadowSegments` | 整行可点的开关、单选分段控件，包含无障碍语义 |
+| `ShadowHero`、`ShadowGlass` | 标题与自定义图形。两条圆头线段定义玻璃的几何形状 |
+| `ShadowTransition` | 在两页之间改变清晰度、缩放与透明度，支持中途返回 |
+
+## 接入
+
+开发阶段采用 Gradle 组合构建。将两个工程放在同一级目录，在使用方的 `settings.gradle.kts` 中加入以下代码。
+
+```kotlin
+includeBuild("../shadow-ui")
+```
+
+在开启 Compose 的 Android 模块中声明依赖。组合构建会根据项目名称和 group 匹配本地工程，当前没有发布到 Maven 仓库。
+
+```kotlin
+dependencies {
+    implementation("com.eggfine.shadow:shadow-ui:0.1.0")
+}
+```
+
+在可组合函数中使用状态受控的组件。
+
+```kotlin
+@Composable
+fun Settings(enabled: Boolean, onChange: (Boolean) -> Unit) {
+    ShadowTheme {
+        ShadowSection("显示") {
+            ShadowSwitchRow(
+                title = "入场动画",
+                checked = enabled,
+                onCheckedChange = onChange,
+            )
+        }
+    }
+}
+```
+
+## 玻璃图形
+
+`GlassStroke` 的端点位于 0 到 1 的单位正方形中，半径是短边的比例。组件需要明确尺寸和纯色背景。AGSL 按每个像素到两条轴线的距离计算表面法线、边缘与雾状散射，前层会偏折后层的采样坐标。几何变化会改变光影。入场结束后没有常驻动画，软件绘制时退回矢量轮廓。
+
+```kotlin
+ShadowGlass(
+    front = GlassStroke(Offset(.31f, .23f), Offset(.69f, .77f), .097f),
+    back = GlassStroke(Offset(.23f, .77f), Offset(.77f, .23f), .084f),
+    modifier = Modifier.size(160.dp),
+)
+```
+
+## 构建
+
+最低 Android 13（API 33）。使用 Android SDK Platform 37.2 和仓库中的 Gradle Wrapper。Windows 使用 `gradlew.bat`。
+
+```sh
+./gradlew assembleDebug testDebugUnitTest lintDebug
+```
+
+AAR 位于 `build/outputs/aar/`。单元测试覆盖几何输入，运行时的光影效果需在开启硬件加速的设备或模拟器中检查。
