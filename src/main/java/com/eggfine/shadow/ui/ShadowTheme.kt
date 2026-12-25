@@ -23,6 +23,8 @@ object ShadowDimensions {
     val surfaceRadius = 22.dp
     val controlInset = 5.dp
     val controlRadius = surfaceRadius - controlInset
+    val itemGap = 12.dp
+    val groupGap = 20.dp
 }
 
 @Immutable
@@ -34,6 +36,8 @@ data class ShadowColors(
     val stroke: Color,
     val track: Color,
     val selected: Color,
+    val accent: Color = Color(0xFF237CBC),
+    val onAccent: Color = Color.White,
 )
 
 val ShadowNight = ShadowColors(
@@ -44,6 +48,8 @@ val ShadowNight = ShadowColors(
     stroke = Color(0xFF2A2F35),
     track = Color(0xFF393F47),
     selected = Color(0xFF333942),
+    accent = Color(0xFF91CBF7),
+    onAccent = Color(0xFF09131D),
 )
 val ShadowDay = ShadowColors(
     canvas = Color(0xFFF2F4F7),
@@ -86,7 +92,10 @@ fun ShadowTheme(
         return value
     }
     val colors = with(palette) {
-        ShadowColors(tone(canvas), tone(surface), tone(ink), tone(muted), tone(stroke), tone(track), tone(selected))
+        ShadowColors(
+            tone(canvas), tone(surface), tone(ink), tone(muted), tone(stroke), tone(track), tone(selected),
+            tone(accent), tone(onAccent),
+        )
     }
     CompositionLocalProvider(LocalColors provides colors, LocalType provides typography, content = content)
 }

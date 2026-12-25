@@ -2,6 +2,9 @@ package com.eggfine.shadow.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -71,10 +74,7 @@ fun ShadowSection(
             title, Modifier.padding(horizontal = 6.dp).semantics { heading() },
             style = Shadow.type.caption, color = Shadow.colors.muted,
         )
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(ShadowDimensions.surfaceRadius)).background(Shadow.colors.surface),
-            content = content,
-        )
+        ShadowSurface(content = content)
     }
 }
 
@@ -87,8 +87,16 @@ fun ShadowDivider() {
 fun Modifier.shadowAction(onClick: () -> Unit): Modifier {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val opacity by animateFloatAsState(if (pressed) 0.58f else 1f, tween(120), label = "Press")
-    return graphicsLayer { alpha = opacity }
+    val hovered by interaction.collectIsHoveredAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    val amount by animateFloatAsState(if (pressed) 1f else 0f, spring(stiffness = 940f), label = "Press")
+    val accent = Shadow.colors.accent
+    return graphicsLayer {
+        scaleX = 1f - .017f * amount
+        scaleY = scaleX
+    }.drawBehind {
+        if (hovered || focused) drawRoundRect(accent.copy(alpha = .12f), cornerRadius = CornerRadius(16.dp.toPx()))
+    }
         .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
 }
 
@@ -129,19 +137,25 @@ fun ShadowSwitchRow(
 ) {
     val colors = Shadow.colors
     val position by animateFloatAsState(if (checked) 1f else 0f, tween(220), label = "Switch")
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val compression by animateFloatAsState(if (pressed) 1f else 0f, tween(115), label = "Thumb press")
     ShadowRow(
         title = title,
-        modifier = modifier.toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
+        modifier = modifier.toggleable(
+            value = checked, enabled = enabled, role = Role.Switch, interactionSource = interaction,
+            indication = null, onValueChange = onCheckedChange,
+        ),
         subtitle = subtitle,
         leading = leading,
         trailing = {
             Canvas(Modifier.size(46.dp, 28.dp).graphicsLayer { alpha = if (enabled) 1f else 0.48f }) {
                 val radius = size.height / 2f
                 val progress = if (layoutDirection == LayoutDirection.Ltr) position else 1f - position
-                drawRoundRect(lerp(colors.track, colors.ink, position), cornerRadius = CornerRadius(radius))
+                drawRoundRect(lerp(colors.track, colors.accent, position), cornerRadius = CornerRadius(radius))
                 drawCircle(
-                    lerp(colors.surface, colors.canvas, position),
-                    radius = radius - 3.dp.toPx(),
+                    lerp(colors.surface, colors.onAccent, position),
+                    radius = radius - (3f + compression).dp.toPx(),
                     center = Offset(radius + (size.width - size.height) * progress, radius),
                 )
             }
@@ -175,7 +189,7 @@ fun ShadowSegments(
             val selected = selectedIndex == index
             Box(
                 Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)
-                    .selectable(selected, role = Role.RadioButton) { onSelected(index) }
+                    .selectable(selected, role = Role.RadioButton, interactionSource = null, indication = null) { onSelected(index) }
                     .padding(6.dp),
                 contentAlignment = Alignment.Center,
             ) {

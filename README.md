@@ -7,6 +7,12 @@
 | 组件 | 用途 |
 | --- | --- |
 | `ShadowTheme`、`ShadowText` | 明暗配色、字体层级和主题过渡 |
+| `ShadowSurface`、`ShadowPageHeader` | 圆角分组和带返回、操作插槽的页面标题 |
+| `ShadowSearchField` | 支持清空、键盘搜索和焦点反馈的受控搜索框 |
+| `ShadowTileGrid`、`ShadowCategoryTile` | 等高分类入口，通过插槽自定义随设置变化的预览 |
+| `ShadowOptionRow` | 支持整行选择、说明文字和无障碍语义的单选行 |
+| `ShadowButton`、`ShadowIconButton` | 主按钮、次按钮和有无障碍说明的图标按钮 |
+| `ShadowConfirmation`、`ShadowDisclosure` | 确认弹窗与受控展开行 |
 | `ShadowSection`、`ShadowRow`、`ShadowDivider` | 设置分组、图标插槽、说明与操作 |
 | `ShadowSwitchRow`、`ShadowSegments` | 整行可点的开关、单选分段控件，包含无障碍语义 |
 | `ShadowHero`、`ShadowGlass` | 标题与自定义图形。两条圆头线段定义玻璃的几何形状 |
@@ -25,7 +31,7 @@ includeBuild("../shadow-ui")
 
 ```kotlin
 dependencies {
-    implementation("com.eggfine.shadow:shadow-ui:0.2.4")
+    implementation("com.eggfine.shadow:shadow-ui:0.3.0")
 }
 ```
 
@@ -41,6 +47,25 @@ fun Settings(enabled: Boolean, onChange: (Boolean) -> Unit) {
                 checked = enabled,
                 onCheckedChange = onChange,
             )
+        }
+    }
+}
+```
+
+## 搜索与分类
+
+搜索框接收调用方的 `TextFieldState`。分类组件只负责网格、交互和排版，预览、筛选与跳转由使用方控制。
+
+```kotlin
+@Composable
+fun Categories(names: List<String>, open: (String) -> Unit, preview: @Composable (String) -> Unit) {
+    val query = rememberTextFieldState()
+    val visible = names.filter { it.contains(query.text, ignoreCase = true) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ShadowSearchField(query, "搜索功能", "清空搜索")
+        ShadowTileGrid(count = visible.size) { index, cell ->
+            val name = visible[index]
+            ShadowCategoryTile(name, "查看设置", { open(name) }, cell) { preview(name) }
         }
     }
 }
