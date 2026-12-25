@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -210,7 +211,7 @@ fun ShadowButton(
             .heightIn(min = 48.dp).padding(horizontal = 10.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        ShadowText(label, style = Shadow.type.label.copy(fontWeight = FontWeight.Medium),
+        ShadowText(label, style = Shadow.type.label.copy(fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
             color = if (!enabled) c.muted else if (primary) c.onAccent else c.ink)
     }
 }

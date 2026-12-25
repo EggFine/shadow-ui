@@ -13,6 +13,7 @@
 | `ShadowOptionRow` | 支持整行选择、说明文字和无障碍语义的单选行 |
 | `ShadowButton`、`ShadowIconButton` | 主按钮、次按钮和有无障碍说明的图标按钮 |
 | `ShadowConfirmation`、`ShadowDisclosure` | 确认弹窗与受控展开行 |
+| `ShadowSheet` | 底部弹层，固定标题与关闭操作，长内容可滚动 |
 | `ShadowSection`、`ShadowRow`、`ShadowDivider` | 设置分组、图标插槽、说明与操作 |
 | `ShadowSwitchRow`、`ShadowSegments` | 整行可点的开关、单选分段控件，包含无障碍语义 |
 | `ShadowHero`、`ShadowGlass` | 标题与自定义图形。两条圆头线段定义玻璃的几何形状 |
@@ -31,7 +32,7 @@ includeBuild("../shadow-ui")
 
 ```kotlin
 dependencies {
-    implementation("com.eggfine.shadow:shadow-ui:0.3.0")
+    implementation("com.eggfine.shadow:shadow-ui:0.3.1")
 }
 ```
 
