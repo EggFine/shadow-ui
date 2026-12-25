@@ -13,7 +13,7 @@
 <img src="docs/images/compose.svg" alt="Jetpack Compose">
 <img src="docs/images/shader.svg" alt="RuntimeShader AGSL">
 
-用 Compose 搭建设置页。分类卡片展示当前配置，底栏随手势折射页面，玻璃图形由两条线段实时绘制。
+shadow-ui 是基于 Jetpack Compose 的 Android UI 组件库。你可以单独接入搜索框、卡片和底部导航，也可以组合使用主题、转场与玻璃折射效果。
 
 **[接入](#接入)** &emsp; [组件](#组件) &emsp; [用法示例](#用法示例) &emsp; [常见问题](#常见问题) &emsp; [构建](#构建) &emsp; [反馈](https://github.com/EggFine/shadow-ui/issues/new)
 
@@ -24,7 +24,7 @@
   <img src="docs/images/app-light.webp" alt="XGO 中的搜索框与分类卡片、带说明的单选行、玻璃图形与折叠说明" width="100%">
 </picture>
 
-<sub>图为 [XGO](https://github.com/EggFine/XGO) 使用 shadow-ui 搭建的功能页、搜索设置和关于页。组件库可独立用于普通 Android 应用。</sub>
+<sub>应用示例取自 [XGO](https://github.com/EggFine/XGO) 的功能页、搜索设置和关于页。</sub>
 
 ## 组件
 
