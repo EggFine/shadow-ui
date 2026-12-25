@@ -179,7 +179,11 @@ fun ShadowNavigation(
                 }
                 drawLayer(scene)
             }
-        }) { content(footer) }
+        }.padding(bottom = bottom).clipToBounds()) {
+            // Scrolling rows may pass behind the glass, never below the
+            // interactive strip where the shader fades out at the gesture inset.
+            content(footer - bottom)
+        }
 
         // The render target includes a gutter around the glass so the outer
         // normal can sample beyond the rim, even while text scrolls underneath.

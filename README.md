@@ -25,7 +25,7 @@ includeBuild("../shadow-ui")
 
 ```kotlin
 dependencies {
-    implementation("com.eggfine.shadow:shadow-ui:0.2.3")
+    implementation("com.eggfine.shadow:shadow-ui:0.2.4")
 }
 ```
 
