@@ -8,7 +8,7 @@
 <br>
 <br>
 
-<img src="docs/images/version.svg" alt="shadow-ui 0.4.0">
+<img src="docs/images/version.svg" alt="shadow-ui 0.4.1">
 <img src="docs/images/android.svg" alt="Android 13+">
 <img src="docs/images/compose.svg" alt="Jetpack Compose">
 <img src="docs/images/shader.svg" alt="RuntimeShader AGSL">
@@ -62,6 +62,7 @@ shadow-ui 是基于 Jetpack Compose 的 Android UI 组件库。你可以单独�
 | [分类卡片](src/main/java/com/eggfine/shadow/ui/ShadowSurfaces.kt) | `ShadowTileGrid`、`ShadowCategoryTile` |
 | [单选](src/main/java/com/eggfine/shadow/ui/ShadowSelection.kt) | `ShadowRadioButton`、`ShadowOptionRow`、`ShadowOptionGroup` |
 | [选择框](src/main/java/com/eggfine/shadow/ui/ShadowSelectRow.kt)与[分段选择](src/main/java/com/eggfine/shadow/ui/ShadowSegments.kt) | `ShadowSelectRow`、`ShadowSegments` |
+| [外观选择](src/main/java/com/eggfine/shadow/ui/ShadowAppearancePicker.kt) | `ShadowAppearancePicker`，在卡片中点击或拖动切换跟随系统、浅色和深色。宽度不足时优先保留文字。 |
 | [开关与多选](src/main/java/com/eggfine/shadow/ui/ShadowSelection.kt) | `ShadowSwitch`、`ShadowSwitchRow`、`ShadowCheckbox`、`ShadowCheckboxRow` |
 | [标签与按钮组](src/main/java/com/eggfine/shadow/ui/ShadowChip.kt) | `ShadowChip`、`ShadowButtonGroup` |
 | [插图与内嵌表面](src/main/java/com/eggfine/shadow/ui/ShadowRefraction.kt) | `Modifier.shadowRefraction()`、`Modifier.shadowInset()` |
@@ -92,7 +93,7 @@ includeBuild("../shadow-ui")
 
 ```kotlin
 dependencies {
-    implementation("com.eggfine.shadow:shadow-ui:0.4.0")
+    implementation("com.eggfine.shadow:shadow-ui:0.4.1")
 }
 ```
 
