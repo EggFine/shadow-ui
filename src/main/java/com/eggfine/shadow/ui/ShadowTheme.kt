@@ -14,7 +14,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+/** Keep a constant corner offset between a surface and a control nested inside it. */
+object ShadowDimensions {
+    val pageInset = 20.dp
+    val surfaceRadius = 22.dp
+    val controlInset = 5.dp
+    val controlRadius = surfaceRadius - controlInset
+}
 
 @Immutable
 data class ShadowColors(

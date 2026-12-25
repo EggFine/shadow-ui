@@ -5,6 +5,8 @@ import android.graphics.RuntimeShader
 import android.graphics.Shader
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -26,18 +28,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -62,6 +68,44 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlin.math.cos
+import kotlin.math.sin
+
+private class NavigationShaders {
+    val lens = RuntimeShader(NAVIGATION_SHADER)
+    val ink = RuntimeShader(NAVIGATION_INK)
+}
+
+/** Update two incident light directions, independent of pointer tracking and layout.
+ * Stop when the owning screen is paused or the user disables motion. */
+@Composable
+private fun rememberLightPhase(enabled: Boolean): androidx.compose.runtime.FloatState {
+    val phase = remember { mutableFloatStateOf(0f) }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner, enabled) {
+        if (!enabled) return@LaunchedEffect
+        val scale = coroutineContext[MotionDurationScale]
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            snapshotFlow { scale?.scaleFactor ?: 1f }.collectLatest { speed ->
+                if (speed <= 0f) return@collectLatest
+                var previous = withFrameNanos { it }
+                while (true) {
+                    delay(33)
+                    val now = withFrameNanos { it }
+                    val elapsed = (now - previous).coerceAtMost(100_000_000L) / 1_000_000_000f
+                    phase.floatValue = (phase.floatValue + elapsed / speed) % 240f
+                    previous = now
+                }
+            }
+        }
+    }
+    return phase
+}
 
 /**
  * Place inside the system insets. Apply the supplied bottom padding at the end of
@@ -92,20 +136,22 @@ fun ShadowNavigation(
     val scene = rememberGraphicsLayer()
     var pageHeight by remember { mutableIntStateOf(0) }
     val accelerated = LocalView.current.isHardwareAccelerated
-    val lens = remember(accelerated) {
+    val shaders = remember(accelerated) {
         if (!accelerated) null else try {
-            RuntimeShader(NAVIGATION_SHADER)
+            NavigationShaders()
         } catch (e: IllegalArgumentException) {
             android.util.Log.w("ShadowNavigation", "Glass shader unavailable", e)
             null
         }
     }
-    val ink = remember(lens) {
-        if (lens == null) null else try {
-            RuntimeShader(NAVIGATION_INK)
-        } catch (e: IllegalArgumentException) {
-            android.util.Log.w("ShadowNavigation", "Ink refraction unavailable", e)
-            null
+    val lens = shaders?.lens
+    val ink = shaders?.ink
+    val phase by rememberLightPhase(lens != null)
+    val releaseLight = remember { Animatable(0f) }
+    LaunchedEffect(selectedIndex, motion.release) {
+        if (lens != null) {
+            releaseLight.snapTo(1f)
+            releaseLight.animateTo(0f, tween(880, easing = LinearOutSlowInEasing))
         }
     }
     val radius = with(LocalDensity.current) { 10.dp.toPx() }
@@ -118,11 +164,13 @@ fun ShadowNavigation(
         if (motion.dragging) 1f else if (pressed) .68f else 0f,
         spring(dampingRatio = .82f, stiffness = 800f), label = "Lens depth",
     )
-    val margin = 24.dp
+    val margin = ShadowDimensions.pageInset
     val bottom = 10.dp
     val height = 66.dp
     val top = 18.dp
     val footer = height + bottom + top
+    val corner = ShadowDimensions.surfaceRadius / height
+    val inset = ShadowDimensions.controlInset / height
     Box(modifier.fillMaxSize().onSizeChanged { pageHeight = it.height }) {
         Box(Modifier.fillMaxSize().drawWithContent {
             if (lens == null) {
@@ -145,6 +193,12 @@ fun ShadowNavigation(
                         if (size.minDimension > 0f) {
                             lens.setFloatUniform("frame", size.width, height.toPx(), margin.toPx(), top.toPx())
                             lens.setFloatUniform("motion", track.visual(motion.center), track.count.toFloat(), lift)
+                            lens.setFloatUniform("shape", corner, inset)
+                            // Periods divide the phase wrap period, so the two lights never jump.
+                            val time = phase * (2f * Math.PI.toFloat())
+                            val key = sin(time / 6f) * .78f + sin(time / 4f) * .22f
+                            val fill = cos(time / 8f) * .82f + sin(time / 5f) * .18f
+                            lens.setFloatUniform("light", key, fill, releaseLight.value)
                             lens.setFloatUniform("day", colors.canvas.luminance())
                             // Only the page is diffused. Both specular rims and foreground
                             // ink remain full resolution.
@@ -159,21 +213,23 @@ fun ShadowNavigation(
 
         Row(
             Modifier.align(Alignment.BottomCenter).padding(horizontal = margin).padding(bottom = bottom)
-                .fillMaxWidth().height(height).clip(CircleShape)
+                .fillMaxWidth().height(height).clip(RoundedCornerShape(ShadowDimensions.surfaceRadius))
                 .drawBehind {
                     if (lens == null) {
                         drawRect(colors.surface)
                         val w = size.width / labels.size
-                        val inset = 5.dp.toPx()
+                        val gap = ShadowDimensions.controlInset.toPx()
                         drawRoundRect(
-                            colors.selected, Offset(track.visual(motion.center) * size.width - w / 2 + inset, inset),
-                            Size(w - 2 * inset, size.height - 2 * inset), CornerRadius(size.height / 2),
+                            colors.selected, Offset(track.visual(motion.center) * size.width - w / 2 + gap, gap),
+                            Size(w - 2 * gap, size.height - 2 * gap), CornerRadius(ShadowDimensions.controlRadius.toPx()),
                         )
                     }
                 }.graphicsLayer {
-                    renderEffect = if (ink != null && lift > .01f && size.minDimension > 0f) {
+                    renderEffect = if (ink != null && size.minDimension > 0f) {
                         ink.setFloatUniform("bounds", size.width, size.height)
                         ink.setFloatUniform("motion", track.visual(motion.center), track.count.toFloat(), lift)
+                        ink.setFloatUniform("shape", corner, inset)
+                        ink.setFloatUniform("day", colors.canvas.luminance())
                         RenderEffect.createRuntimeShaderEffect(ink, "ink").asComposeRenderEffect()
                     } else null
                 }.selectableGroup().pointerInput(track, motion) { trackNavigation(motion, track) { commit(it) } },

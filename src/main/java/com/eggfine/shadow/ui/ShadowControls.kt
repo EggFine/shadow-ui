@@ -72,7 +72,7 @@ fun ShadowSection(
             style = Shadow.type.caption, color = Shadow.colors.muted,
         )
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Shadow.colors.surface),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(ShadowDimensions.surfaceRadius)).background(Shadow.colors.surface),
             content = content,
         )
     }
@@ -160,14 +160,14 @@ fun ShadowSegments(
     val colors = Shadow.colors
     val position by animateFloatAsState(selectedIndex.toFloat(), tween(280), label = "Segment")
     Row(
-        modifier.fillMaxWidth().selectableGroup().clip(RoundedCornerShape(20.dp))
-            .background(colors.surface).padding(5.dp)
+        modifier.fillMaxWidth().selectableGroup().clip(RoundedCornerShape(ShadowDimensions.surfaceRadius))
+            .background(colors.surface).padding(ShadowDimensions.controlInset)
             .drawBehind {
                 val width = size.width / labels.size
                 val index = if (layoutDirection == LayoutDirection.Ltr) position else labels.lastIndex - position
                 drawRoundRect(
                     colors.selected, Offset(index * width, 0f), Size(width, size.height),
-                    cornerRadius = CornerRadius(15.dp.toPx()),
+                    cornerRadius = CornerRadius(ShadowDimensions.controlRadius.toPx()),
                 )
             },
     ) {

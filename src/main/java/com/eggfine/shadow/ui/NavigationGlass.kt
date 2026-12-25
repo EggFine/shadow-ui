@@ -1,127 +1,164 @@
 package com.eggfine.shadow.ui
 
-// Coordinates and optical distances are normalized by the bar's height.
-// frame = render width, bar height, horizontal margin, top inset (px)
-// motion = physical tab center (0..1), tab count, interaction depth (0..1)
-internal const val NAVIGATION_SHADER = """
-uniform shader page;
-uniform float4 frame;
+// The material and the ink use the exact same rounded rectangle, expressed in
+// units of bar height. shape = (outer corner radius, control inset).
+private const val GEOMETRY = """
 uniform float3 motion;
+uniform float2 shape;
 uniform float day;
 
 float bell(float x) { return exp(-x*x); }
 
-// Outward normal and signed distance to a round-ended lens.
-float3 profile(float2 xy, float halfWidth, float radius) {
-    float span = max(0., halfWidth-radius);
-    float2 axis = float2(clamp(xy.x,-span,span),0.);
-    float2 delta = xy-axis;
-    float r = length(delta);
-    return float3(delta / max(.0001,r), r-radius);
+// Outward unit normal and signed distance. Each corner is tangent to both sides.
+float3 rounded(float2 p, float2 halfSize, float radius) {
+    float r = min(radius,min(halfSize.x,halfSize.y));
+    float2 q = abs(p) - (halfSize-r);
+    float2 v = max(q,0.);
+    float len = length(v);
+    float2 n = len > .00001 ? v/len : (q.x > q.y ? float2(1.,0.) : float2(0.,1.));
+    return float3(n*sign(p),len + min(max(q.x,q.y),0.) - r);
 }
 
-// The source has been blurred continuously by the inner RenderEffect.
-// Separate the color paths only at curved refracting surfaces.
-float3 frost(float2 uv, float2 split) {
-    return float3(page.eval(uv+split).r, page.eval(uv).g, page.eval(uv-split).b);
+float3 tile(float2 p, float cell) {
+    float gap = shape.y - clamp(motion.z,0.,1.)*.015;
+    return rounded(p, float2(max(.05,cell-gap),.5-gap), shape.x-gap);
+}
+"""
+
+// frame = render width, bar height, horizontal page margin, top gutter (px).
+// light = two independent incident directions and the energy of a page change.
+internal const val NAVIGATION_SHADER = GEOMETRY + """
+uniform shader page;
+uniform float4 frame;
+uniform float3 light;
+
+float3 refractPage(float2 uv, float2 split) {
+    return float3(page.eval(uv+split).r,page.eval(uv).g,page.eval(uv-split).b);
 }
 
 half4 main(float2 p) {
     float h = frame.y;
-    float bar = (.5*frame.x-frame.z)/h;
-    float2 q = (p - float2(frame.x*.5,frame.w+.5*h))/h;
     float px = 1./h;
-    float mode = smoothstep(.12,.88,day);
+    float extent = (.5*frame.x-frame.z)/h;
+    float cell = extent/motion.y;
+    float2 q = (p-float2(frame.x*.5,frame.w+.5*h))/h;
+    float3 bar = rounded(q,float2(extent,.5),shape.x);
+    float clipAlpha = 1.-smoothstep(-.68*px,.68*px,bar.z);
+    float mode = smoothstep(.16,.82,day);
     float depth = clamp(motion.z,0.,1.);
-    float3 shell = profile(q,bar,.5);
-    float rim = -shell.z;
-    float edge = smoothstep(-px*.7,px*.7,rim);
-    float drop = profile(q-float2(0.,.043),bar,.50).z;
-    float shadow = (.031*bell(max(drop,0.)/.035) + .052*bell(max(drop,0.)/.112))*(.59+.41*mode);
-    float3 below = float3(.09,.18,.27)*shadow;
-    if (edge < .001) return half4(below,shadow);
+    float release = light.z;
+    float center = (motion.x-.5)*2.*extent;
+    float2 local = q-float2(center,0.);
+    float x = local.x / cell;
+    float pos = center / extent;
+    float3 glass = tile(local,cell);
+    float d = -glass.z;
+    float cover = smoothstep(-.65*px,.65*px,d);
+    float key = light.x-.34*pos+.34*release;
+    float fill = light.y+.25*pos-.28*depth;
 
-    // The moving lens has a meniscus that expands just under the finger.
-    float cell = bar/motion.y;
-    float r = min(.405+.031*depth,cell*.91);
-    float halfWidth = max(r,min(cell-.048,cell*(.846+.074*depth)));
-    float centerX = (motion.x-.5)*2.*bar;
-    float2 local = q-float2(centerX,0.);
-    float3 lens = profile(local,halfWidth,r);
-    float d = -lens.z;
-    float inLens = smoothstep(-px,px,d);
-    float shellSlope = bell((rim-.027)/.078);
-    float slope = bell((d-.027)/(.065+.018*depth));
-    float2 bend = -shell.xy*shellSlope*.125
-                 -lens.xy*slope*(.106+.042*depth)
-                 -inLens*local*(.042+.064*depth);
-    float2 spectral = (shell.xy*shellSlope+lens.xy*slope)*.014*h;
-    float2 uv = p + h*bend;
-    float3 scene = frost(uv,spectral);
+    // The glass casts a contact shadow and a soft, split caustic beyond the rail.
+    float3 baseShadow = rounded(q-float2(.014*key,.032),float2(extent,.5),shape.x);
+    float drop = max(0.,baseShadow.z);
+    float shadow = (.015*bell(drop/.038)+.038*bell(drop/.128))*mode;
+    float3 under = float3(.13,.17,.21)*shadow;
+    float focus = .4+.28*key;
+    float ref = bell((x-focus+.91*(q.y-.5))/.46)*bell((q.y-.476)/.117);
+    float glimmer = ref*(.44+.26*fill+.23*depth+.27*release);
+    float3 castColor = mix(float3(.25,.73,1.),float3(.65,.49,.94),smoothstep(-.52,.63,fill));
+    float beamAlpha = glimmer*mix(.36,.48,mode);
+    float4 outside = float4(mix(under,castColor,beamAlpha),mix(shadow,1.,beamAlpha));
+    if (clipAlpha < .001) return half4(outside);
 
-    // Light arriving from the upper left and an opposing, warmer bounce.
-    // The normals, not a moving texture or a clock, determine the glints.
-    float3 cold = float3(.56,.83,1.);
-    float3 milk = float3(.96,.99,1.);
-    float3 warm = float3(1.,.84,.63);
-    float outerKey = pow(max(dot(shell.xy,float2(-.59,-.807)),0.),7.);
-    float outerFill = pow(max(dot(shell.xy,float2(.47,.883)),0.),10.);
-    float edgePool = bell((q.x+bar-.78+q.y*.44)/.49)
-                   + .87*bell((q.x-bar+.64+q.y*.27)/.48);
-    float reflection = .081 + .47*outerKey + .31*outerFill + .49*edgePool;
-    float3 ground = mix(float3(.068,.082,.098),float3(.989,.994,1.),mode);
-    float3 color = mix(ground,scene,.265+.14*inLens);
-    float shade = clamp(.5-q.y,0.,1.);
-    color += (.024*shade + .008*bell((q.x+.6)/1.1))*cold*(1.-mode);
-    color += reflection*cold*.078*bell((rim-.02)/.103);
-    color += reflection*milk*.65*bell((rim-.008)/(.004+.56*px));
-    color += reflection*cold*.19*bell((rim-.039)/(.006+.57*px));
-    color -= float3(.20,.148,.108)*mode*bell(rim/(.011+px));
-    color -= float3(.075,.055,.04)*mode*bell((rim-.041)/.042)*(.7+.5*q.y);
+    // Background light passes through the polished outer rim and the inner bevel.
+    float outerSlope = bell((bar.z+.024)/.062);
+    float slope = bell((d-.036)/.075);
+    float2 delta = -bar.xy*outerSlope*.128-glass.xy*slope*(.12+.042*depth);
+    float2 uv = p+h*(delta-local*(.045+.065*depth)*cover);
+    float3 scene = refractPage(uv,delta*h*.105);
+    float3 sky = float3(.58,.80,1.);
+    float3 warm = float3(1.,.84,.59);
+    float3 white = float3(.98,.995,1.);
+    float3 rail = mix(float3(.070,.084,.101),float3(1.,1.,1.),mode);
+    rail = mix(rail,scene,.236);
+    float collar = bell((q.x+extent-.47+bar.y*.23)/.51)
+                 + bell((q.x-extent+.54+bar.y*.3)/.68);
+    float rim = .06+.3*collar+.12*bell((q.x+.48*key)/.73);
+    rail += white*rim*bell((bar.z+.008)/(.005+px*.56));
+    rail += sky*rim*.09*bell((bar.z+.032)/.081);
+    rail -= mode*float3(.058,.044,.035)*bell(bar.z/(.008+px));
 
-    float2 n = lens.xy;
-    float location = centerX/bar;
-    float2 incident = normalize(float2(-.55-.52*location,-.86));
-    float2 returnRay = normalize(float2(.31-.64*location,.79));
-    float key = pow(max(dot(n,incident),0.),10.);
-    float bounce = pow(max(dot(n,returnRay),0.),14.);
-    float x = local.x / halfWidth;
-    float pool = bell((x+.57+local.y*.39+.35*location)/.23)
-               + .87*bell((x-.68+local.y*.62+.24*location)/.187);
-    float glint = .065+.67*key+.58*bounce+.77*pool;
-    float air = 1.-.67*mode;
-    float volume = sqrt(max(0.,1.-pow(clamp(1.-d/r,0.,1.),2.)));
-    float3 body = mix(float3(.088,.134,.181),float3(.768,.841,.902),mode);
-    color = mix(color,body,inLens*(.36+.21*volume));
-    float streak = bell((x+.28+local.y*.86+.28*location)/.34);
-    float softness = bell((d-.064)/.148);
-    // Broad, uneven diffusion and shallow secondary reflection inside the rim.
-    color += air*cold*(.071+.038*depth)*streak*bell(local.y/.4);
-    color += air*glint*(.127+.068*depth)*cold*softness;
-    color += inLens*cold*(.028+.02*depth)*shade;
-    color += air*milk*glint*.66*bell((d-.012)/(.004+.53*px));
-    color += air*cold*glint*.24*bell((d-.046)/(.007+.54*px));
-    color += warm*.41*bounce*bell((d-.038)/.02)*bell((x-.48+location*.25)/.29);
-    color += air*float3(.08,.16,.22)*bell((x-.19-local.y)/.21)*bell((d-.015)/.05);
-    color -= (.026+.017*mode)*float3(.89,.67,.52)*bell((d+.024)/.035);
-    color -= mode*float3(.205,.155,.107)*bell((d-.001)/(.009+px));
-    color -= mode*float3(.09,.067,.036)*bell((d-.057)/.067)*(.64+.67*q.y);
-    return half4(mix(below,clamp(color,0.,1.),edge), mix(shadow,1.,edge));
+    // A white surface makes transmitted color visible through the shadow.
+    // The two pools are tied to opposite corners, with different focal lengths.
+    float2 shadeShift = float2(.036*key,.035+.016*depth);
+    float shadowD = max(0.,tile(local-shadeShift,cell).z);
+    float contact = .054*bell(shadowD/.037)+.042*bell(shadowD/.133);
+    float spill = bell((x+.81+.14*key)/.43)*bell((q.y+.35-.11*fill)/.30)
+                + bell((x-.87+.09*fill)/.45)*bell((q.y-.28-.1*key)/.34);
+    rail -= contact*mix(float3(.32,.35,.38),float3(.76,.69,.61),mode);
+    float3 ice = mix(float3(.18,.66,1.),float3(.52,.43,1.),.45+.37*fill);
+    float3 sun = mix(float3(.42,.78,1.),float3(1.,.66,.32),smoothstep(-.5,.9,key));
+    // The rays separate as they leave the two convex shoulders of the tile.
+    float lobeA = bell((x+.93-.21*q.y+.1*key)/.39)*bell((q.y+.25-.19*fill)/.24);
+    float lobeB = bell((x-1.10+.57*q.y-.15*fill)/.38)*bell((q.y-.23+.16*key)/.25);
+    float caustic = bell((x-.9+.54*(q.y-.24)-.14*fill)/.18)*bell((q.y-.27+.15*key)/.22);
+    rail -= mode*spill*float3(.052,.029,.008)*(.91+.23*key);
+    rail += (1.-mode)*spill*sky*(.033+.012*fill+.024*depth);
+    rail = mix(rail,ice,lobeA*(.16+.066*key+.09*depth)*(.68+.32*mode));
+    rail = mix(rail,castColor,lobeB*(.245+.11*fill+.10*release)*(.67+.33*mode));
+    rail += caustic*sun*(.12+.06*key);
+
+    // Smoked glass. Each incident light is reflected by the local surface
+    // normal. The broad inner reflections are distinct from the narrow rim.
+    float2 n = glass.xy;
+    float2 keyDir = normalize(float2(-.87+.65*key,-1.));
+    float2 fillDir = normalize(float2(.66+.63*fill,1.));
+    float specA = pow(max(dot(n,keyDir),0.),13.);
+    float specB = pow(max(dot(n,fillDir),0.),15.);
+    float faceLeft = bell((x+.76-.26*key+.31*q.y)/.37)*bell((q.y+.32-.21*fill)/.31);
+    float faceRight = bell((x-.74+.27*fill+.34*q.y)/.36)*bell((q.y-.28+.13*key)/.30);
+    float ca = bell((x+.59-.32*key+.08*q.y)/.25);
+    float cb = bell((x-.6+.33*fill+.09*q.y)/.27);
+    float diffuseA = (.74+.30*key+.32*depth+.36*release)*faceLeft;
+    float diffuseB = (.90+.27*fill+.39*release)*faceRight;
+    float3 body = mix(float3(.048,.078,.113),float3(.061,.076,.105),mode);
+    body += (scene-mix(float3(.053),float3(.963),mode))*mix(.19,.092,mode);
+    body += float3(.042,.046,.051)*(.5-q.y);
+    body += mix(ice,white,.39)*diffuseA*.47;
+    body += mix(castColor,white,.29)*diffuseB*.44;
+    float halo = bell((d-.047)/.122);
+    float crescent = bell((d-.044-.021*key)/.026)*faceLeft
+                   + bell((d-.065-.035*fill)/.04)*faceRight;
+    body += mix(ice,sky,.6)*crescent*.33;
+    body += float3(.018,.026,.036)*halo;
+    float high = .086+.68*specA+.71*specB+.71*ca*max(-n.y,0.)+.69*cb*max(n.y,0.);
+    float3 shade = mix(sky,white,.58+.19*mode);
+    body += shade*high*.80*bell((d-.012)/(.004+.51*px));
+    body += sky*high*.17*bell((d-.042)/(.008+.4*px));
+    body += shade*high*.12*halo;
+    body += warm*specB*bell((d-.028)/.016)*(.30+.17*fill);
+    body += sun*faceRight*bell((d-.064+.02*key)/.014)*(.19+.16*key);
+    float3 color = mix(rail,body,cover);
+    return half4(mix(outside,float4(clamp(color,0.,1.),1.),clipAlpha));
 }
 """
 
-// The foreground and the backdrop have different focal distances. The text
-// stays pixel aligned at rest; dragging refracts the ink as it crosses the rim.
-internal const val NAVIGATION_INK = """
+// Apply contrast at the optical boundary, including halfway across a glyph.
+// The host supplies the actual icon colors on the clear portion of the rail.
+internal const val NAVIGATION_INK = GEOMETRY + """
 uniform shader ink;
 uniform float2 bounds;
-uniform float3 motion;
+
 half4 main(float2 p) {
-    float2 span = float2(bounds.x/motion.y, bounds.y);
-    float2 rel = (p-float2(motion.x,.5)*bounds)/span;
-    float distance2 = dot(rel,rel);
-    float focus = exp(-7.*distance2);
-    float2 bend = rel*span*focus*.129*motion.z;
-    return ink.eval(p-bend);
+    float2 local = (p-float2(motion.x,.5)*bounds)/bounds.y;
+    float cell = .5*bounds.x/(motion.y*bounds.y);
+    float3 lens = tile(local,cell);
+    float mask = 1.-smoothstep(-.68,.68,lens.z*bounds.y);
+    float2 rel = local/float2(cell*2.,1.);
+    float2 bend = local*bounds.y*exp(-7.*dot(rel,rel))*.125*motion.z;
+    half4 source = ink.eval(p-bend);
+    float3 bright = float3(.978,.991,1.)*source.a;
+    float amount = smoothstep(.16,.82,day)*mask;
+    return half4(mix(source.rgb,bright,amount),source.a);
 }
 """
