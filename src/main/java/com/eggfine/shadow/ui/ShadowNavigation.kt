@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -43,13 +42,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.MotionDurationScale
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -64,6 +62,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -165,12 +164,10 @@ fun ShadowNavigation(
         spring(dampingRatio = .82f, stiffness = 800f), label = "Lens depth",
     )
     val margin = ShadowDimensions.pageInset
-    val bottom = 10.dp
-    val height = 66.dp
+    val bottom = 7.dp
+    val height = 58.dp
     val top = 18.dp
     val footer = height + bottom + top
-    val corner = ShadowDimensions.surfaceRadius / height
-    val inset = ShadowDimensions.controlInset / height
     Box(modifier.fillMaxSize().onSizeChanged { pageHeight = it.height }) {
         Box(Modifier.fillMaxSize().drawWithContent {
             if (lens == null) {
@@ -188,12 +185,11 @@ fun ShadowNavigation(
         // normal can sample beyond the rim, even while text scrolls underneath.
         if (lens != null) {
             Box(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(footer)
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(footer).clipToBounds()
                     .graphicsLayer {
                         if (size.minDimension > 0f) {
                             lens.setFloatUniform("frame", size.width, height.toPx(), margin.toPx(), top.toPx())
                             lens.setFloatUniform("motion", track.visual(motion.center), track.count.toFloat(), lift)
-                            lens.setFloatUniform("shape", corner, inset)
                             // Periods divide the phase wrap period, so the two lights never jump.
                             val time = phase * (2f * Math.PI.toFloat())
                             val key = sin(time / 6f) * .78f + sin(time / 4f) * .22f
@@ -213,23 +209,20 @@ fun ShadowNavigation(
 
         Row(
             Modifier.align(Alignment.BottomCenter).padding(horizontal = margin).padding(bottom = bottom)
-                .fillMaxWidth().height(height).clip(RoundedCornerShape(ShadowDimensions.surfaceRadius))
+                .fillMaxWidth().height(height)
                 .drawBehind {
                     if (lens == null) {
-                        drawRect(colors.surface)
-                        val w = size.width / labels.size
-                        val gap = ShadowDimensions.controlInset.toPx()
-                        drawRoundRect(
-                            colors.selected, Offset(track.visual(motion.center) * size.width - w / 2 + gap, gap),
-                            Size(w - 2 * gap, size.height - 2 * gap), CornerRadius(ShadowDimensions.controlRadius.toPx()),
-                        )
+                        drawRect(colors.canvas)
+                        val x = track.visual(motion.center) * size.width
+                        val y = 4.dp.toPx()
+                        val half = 8.dp.toPx()
+                        drawLine(colors.ink, Offset(x - half, y), Offset(x + half, y), 1.5.dp.toPx(), StrokeCap.Round)
                     }
-                }.graphicsLayer {
-                    renderEffect = if (ink != null && size.minDimension > 0f) {
+                }
+                .graphicsLayer {
+                    renderEffect = if (ink != null && lift > .01f && size.minDimension > 0f) {
                         ink.setFloatUniform("bounds", size.width, size.height)
                         ink.setFloatUniform("motion", track.visual(motion.center), track.count.toFloat(), lift)
-                        ink.setFloatUniform("shape", corner, inset)
-                        ink.setFloatUniform("day", colors.canvas.luminance())
                         RenderEffect.createRuntimeShaderEffect(ink, "ink").asComposeRenderEffect()
                     } else null
                 }.selectableGroup().pointerInput(track, motion) { trackNavigation(motion, track) { commit(it) } },
@@ -255,7 +248,7 @@ fun ShadowNavigation(
                         ).drawBehind {
                             if (light > .001f) drawRect(
                                 Brush.radialGradient(
-                                    listOf(Color(0xFFC3EEFF).copy(alpha = light * .22f), Color.Transparent),
+                                    listOf(Color(0xFFE4EFF6).copy(alpha = light * .14f), Color.Transparent),
                                     radius = size.minDimension * .82f,
                                 ),
                             )
@@ -263,14 +256,21 @@ fun ShadowNavigation(
                             scaleX = 1f + .039f * emphasis + .025f * light
                             scaleY = scaleX
                             translationY = -(.65f * light + .62f * lift * emphasis).dp.toPx()
-                        },
+                        }
+                        .padding(top = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                 ) {
                     icon(index, selected)
                     ShadowText(
-                        title, style = Shadow.type.caption.copy(fontSize = 12.sp, lineHeight = 16.sp), maxLines = 1,
+                        title,
+                        style = Shadow.type.label.copy(
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                        ),
                         color = if (selected || focus) colors.ink else colors.muted,
+                        maxLines = 1,
                     )
                 }
             }
