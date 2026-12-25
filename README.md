@@ -11,6 +11,7 @@
 | `ShadowSwitchRow`、`ShadowSegments` | 整行可点的开关、单选分段控件，包含无障碍语义 |
 | `ShadowHero`、`ShadowGlass` | 标题与自定义图形。两条圆头线段定义玻璃的几何形状 |
 | `ShadowTransition` | 在两页之间改变清晰度、缩放与透明度，支持中途返回 |
+| `ShadowNavigation`、`ShadowPage` | 带折射效果的底栏和可中断的页面转场，支持多个标签和从右到左的布局 |
 
 ## 接入
 
@@ -24,7 +25,7 @@ includeBuild("../shadow-ui")
 
 ```kotlin
 dependencies {
-    implementation("com.eggfine.shadow:shadow-ui:0.1.0")
+    implementation("com.eggfine.shadow:shadow-ui:0.2.0")
 }
 ```
 
@@ -42,6 +43,21 @@ fun Settings(enabled: Boolean, onChange: (Boolean) -> Unit) {
             )
         }
     }
+}
+```
+
+## 底部导航
+
+在系统安全边距内使用 `ShadowNavigation`。组件在应用内记录页面的绘制层，底栏通过 AGSL 偏移采样当前页面。切换标签时选中区域跟随变化。将回调中的底部留白放在可滚动内容的末尾，保证末项可以滚出底栏覆盖的区域。
+
+```kotlin
+ShadowNavigation(
+    labels = listOf("首页", "功能", "关于"),
+    selectedIndex = page,
+    onSelected = { page = it },
+    icon = { index, selected -> AppIcon(index, selected) },
+) { bottomPadding ->
+    ShadowPage(page) { index -> AppPage(index, bottomPadding) }
 }
 ```
 
