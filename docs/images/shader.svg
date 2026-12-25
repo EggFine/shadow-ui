@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="20" role="img" aria-label="RuntimeShader AGSL">
+  <title>RuntimeShader AGSL</title>
+  <path fill="#152c41" d="M0 0h101v20H0z"/>
+  <path fill="#266694" d="M101 0h43v20H101z"/>
+  <g fill="#fff" text-anchor="middle" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11">
+    <text x="50.5" y="14">RuntimeShader</text>
+    <text x="122.5" y="14">AGSL</text>
+  </g>
+</svg>

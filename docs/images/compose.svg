@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="121" height="20" role="img" aria-label="Jetpack Compose">
+  <title>Jetpack Compose</title>
+  <path fill="#152c41" d="M0 0h56v20H0z"/>
+  <path fill="#087985" d="M56 0h65v20H56z"/>
+  <g fill="#fff" text-anchor="middle" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11">
+    <text x="28" y="14">Jetpack</text>
+    <text x="88.5" y="14">Compose</text>
+  </g>
+</svg>
