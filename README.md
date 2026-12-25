@@ -25,7 +25,7 @@ includeBuild("../shadow-ui")
 
 ```kotlin
 dependencies {
-    implementation("com.eggfine.shadow:shadow-ui:0.2.0")
+    implementation("com.eggfine.shadow:shadow-ui:0.2.1")
 }
 ```
 
@@ -48,7 +48,11 @@ fun Settings(enabled: Boolean, onChange: (Boolean) -> Unit) {
 
 ## 底部导航
 
-在系统安全边距内使用 `ShadowNavigation`。组件在应用内记录页面的绘制层，底栏通过 AGSL 偏移采样当前页面。切换标签时选中区域跟随变化。将回调中的底部留白放在可滚动内容的末尾，保证末项可以滚出底栏覆盖的区域。
+在系统安全边距内使用 `ShadowNavigation`。将回调中的底部留白放在可滚动内容的末尾，保证末项可以滚出底栏覆盖的区域。
+
+横向拖动时，选区跟随手指，保留按下时的抓取位置。松手后选中最近的标签并弹性归位，取消手势时返回原页。悬停和按压使用局部提亮。按钮保留键盘焦点与标签选择语义。
+
+底栏记录当前页面的绘制层，先模糊背景，再用 AGSL 按外壳和移动透镜的曲面法线偏移采样。图标、文字分层绘制，拖动时轻微折射，静止时保持清晰。硬件加速不可用时退回普通选区，手势逻辑不变。
 
 ```kotlin
 ShadowNavigation(
