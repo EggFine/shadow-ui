@@ -8,7 +8,7 @@
 <br>
 <br>
 
-<img src="docs/images/version.svg" alt="shadow-ui 0.3.1">
+<img src="docs/images/version.svg" alt="shadow-ui 0.4.0">
 <img src="docs/images/android.svg" alt="Android 13+">
 <img src="docs/images/compose.svg" alt="Jetpack Compose">
 <img src="docs/images/shader.svg" alt="RuntimeShader AGSL">
@@ -36,12 +36,14 @@ shadow-ui 是基于 Jetpack Compose 的 Android UI 组件库。你可以单独�
 **搜索与设置**
 
 - **搜索框和分类卡片**　搜索框支持清空和键盘提交。网格内同一行的卡片等高，预览区域由应用绘制，可以随设置变化。
-- **分组和控件**　整行开关、单选行、分段选择、主次按钮、折叠说明、确认弹窗和底部弹层。图标、说明和尾部操作按需组合。
+- **选择控件**　开关支持点击和拖动。单选组的高亮会滑到新选项，并适应换行后的高度。多选项使用方形勾选框，语言等长列表可以收进底部选择面板。
+- **分组和操作**　整行可点击的设置项、分段选择、等高按钮组、标签、折叠说明和确认弹窗。图标、说明和尾部操作按需组合。
 
 **主题与玻璃**
 
 - **明暗主题**　用 `ShadowTheme` 统一颜色和排版，主题切换时颜色平滑过渡。应用可以替换两套颜色和字体层级。
 - **玻璃图形**　用两条圆头线段定义前后两层。AGSL 根据轮廓计算高光和散射，前层会偏折后层。调整端点或半径，光影也随之变化。
+- **卡片与控件**　同一套材质绘制边缘、转角和雾状反光。卡片滚动时光线随位置变化，按下时边缘变亮。开关滑块会折射下方轨道，插图按自身轮廓偏移采样，文字保持清晰。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/more-dark.webp">
@@ -54,11 +56,15 @@ shadow-ui 是基于 Jetpack Compose 的 Android UI 组件库。你可以单独�
 | 分类 | 组件 |
 | :--- | :--- |
 | [主题与排版](src/main/java/com/eggfine/shadow/ui/ShadowTheme.kt) | `ShadowTheme`、`ShadowText`、`ShadowColors`、`ShadowType`、`ShadowDimensions` |
-| [标题与容器](src/main/java/com/eggfine/shadow/ui/ShadowSurfaces.kt) | `ShadowSurface`、`ShadowPageHeader` |
+| [标题与容器](src/main/java/com/eggfine/shadow/ui/ShadowSurfaces.kt) | `ShadowCard`、`ShadowSurface`、`ShadowPageHeader` |
 | [分组与行](src/main/java/com/eggfine/shadow/ui/ShadowControls.kt) | `ShadowHero`、`ShadowSection`、`ShadowRow`、`ShadowDivider` |
 | [搜索](src/main/java/com/eggfine/shadow/ui/ShadowSearchField.kt) | `ShadowSearchField` |
-| [分类与单选](src/main/java/com/eggfine/shadow/ui/ShadowSurfaces.kt) | `ShadowTileGrid`、`ShadowCategoryTile`、`ShadowOptionRow` |
-| [开关与分段](src/main/java/com/eggfine/shadow/ui/ShadowControls.kt) | `ShadowSwitchRow`、`ShadowSegments` |
+| [分类卡片](src/main/java/com/eggfine/shadow/ui/ShadowSurfaces.kt) | `ShadowTileGrid`、`ShadowCategoryTile` |
+| [单选](src/main/java/com/eggfine/shadow/ui/ShadowSelection.kt) | `ShadowRadioButton`、`ShadowOptionRow`、`ShadowOptionGroup` |
+| [选择框](src/main/java/com/eggfine/shadow/ui/ShadowSelectRow.kt)与[分段选择](src/main/java/com/eggfine/shadow/ui/ShadowSegments.kt) | `ShadowSelectRow`、`ShadowSegments` |
+| [开关与多选](src/main/java/com/eggfine/shadow/ui/ShadowSelection.kt) | `ShadowSwitch`、`ShadowSwitchRow`、`ShadowCheckbox`、`ShadowCheckboxRow` |
+| [标签与按钮组](src/main/java/com/eggfine/shadow/ui/ShadowChip.kt) | `ShadowChip`、`ShadowButtonGroup` |
+| [插图与内嵌表面](src/main/java/com/eggfine/shadow/ui/ShadowRefraction.kt) | `Modifier.shadowRefraction()`、`Modifier.shadowInset()` |
 | [按钮与反馈](src/main/java/com/eggfine/shadow/ui/ShadowSurfaces.kt) | `ShadowButton`、`ShadowIconButton`、`ShadowDisclosure`、`ShadowConfirmation` |
 | [底部弹层](src/main/java/com/eggfine/shadow/ui/ShadowSheet.kt) | `ShadowSheet` |
 | [导航](src/main/java/com/eggfine/shadow/ui/ShadowNavigation.kt)与[转场](src/main/java/com/eggfine/shadow/ui/ShadowTransition.kt) | `ShadowNavigation`、`ShadowPage`、`ShadowTransition` |
@@ -86,7 +92,7 @@ includeBuild("../shadow-ui")
 
 ```kotlin
 dependencies {
-    implementation("com.eggfine.shadow:shadow-ui:0.3.1")
+    implementation("com.eggfine.shadow:shadow-ui:0.4.0")
 }
 ```
 
@@ -95,7 +101,7 @@ dependencies {
 
 ## 用法示例
 
-### 一个可以切换的设置项
+### 开关、选择框和多选项
 
 把 `Preferences()` 放进应用的 `setContent` 即可。示例使用 `rememberSaveable` 保存界面状态，长期偏好可改由应用的数据层管理。
 
@@ -110,6 +116,9 @@ import com.eggfine.shadow.ui.*
 @Composable
 fun Preferences() {
     var enabled by rememberSaveable { mutableStateOf(true) }
+    var size by rememberSaveable { mutableIntStateOf(1) }
+    var title by rememberSaveable { mutableStateOf(true) }
+    var author by rememberSaveable { mutableStateOf(false) }
     ShadowTheme {
         Box(
             Modifier.fillMaxSize().background(Shadow.colors.canvas)
@@ -121,16 +130,29 @@ fun Preferences() {
                     checked = enabled,
                     onCheckedChange = { enabled = it },
                 )
+                ShadowDivider()
+                ShadowSelectRow(
+                    title = "字号",
+                    labels = listOf("小", "标准", "大"),
+                    selectedIndex = size,
+                    closeLabel = "关闭",
+                    onSelected = { size = it },
+                )
+                ShadowDivider()
+                ShadowCheckboxRow("显示标题", title, { title = it })
+                ShadowCheckboxRow("显示作者", author, { author = it })
             }
         }
     }
 }
 ```
 
+选项较少且需要显示说明时，可以直接在卡片里放 `ShadowOptionGroup`。如果一行能放下所有选项，可以用 `ShadowSegments` 横向拖选。整行控件已经提供无障碍操作，避免再给行内图标绑定同一个点击事件。
+
 <details>
 <summary><b>搜索与分类卡片</b></summary>
 
-在 `ShadowTheme` 内调用。应用负责筛选、跳转和预览内容。把网格提供的 `cell` 传给卡片，可以保留同一行的宽度和高度约束。
+在 `ShadowTheme` 内调用。应用负责筛选、跳转和预览内容。把网格提供的 `cell` 传给卡片，可以保留同一行的宽度和高度约束。分类卡片会自动处理预览插图的折射，使用透明背景的绘图即可。
 
 ```kotlin
 import androidx.compose.foundation.layout.*
@@ -258,7 +280,7 @@ fun GlassMark() {
 ./gradlew assembleRelease testDebugUnitTest lintDebug
 ```
 
-AAR 位于 `build/outputs/aar/shadow-ui-release.aar`。单元测试覆盖玻璃线段参数、标签坐标、拖动边界和从右到左的映射。视觉效果需要在设备上检查。
+AAR 位于 `build/outputs/aar/shadow-ui-release.aar`。单元测试覆盖玻璃线段参数、标签坐标、开关拖动边界和从右到左的映射。视觉效果需要在设备上检查。
 
 ## 项目与反馈
 

@@ -1,13 +1,10 @@
 package com.eggfine.shadow.ui
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -20,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -39,10 +37,7 @@ fun ShadowSearchField(
     val focused by source.collectIsFocusedAsState()
     val focus = LocalFocusManager.current
     val colors = Shadow.colors
-    val outline by animateColorAsState(
-        if (focused) colors.accent.copy(alpha = .52f) else Color.Transparent, label = "Search outline",
-    )
-    val shape = RoundedCornerShape(17.dp)
+    val lift by animateFloatAsState(if (focused) 1f else 0f, label = "Search depth")
     BasicTextField(
         state = state,
         lineLimits = TextFieldLineLimits.SingleLine,
@@ -54,7 +49,9 @@ fun ShadowSearchField(
             focus.clearFocus()
             onSearch(state.text.toString())
         },
-        modifier = modifier.fillMaxWidth().background(colors.surface, shape).border(1.dp, outline, shape),
+        modifier = modifier.fillMaxWidth()
+            .glassSurface(ShadowDimensions.controlRadius, lerp(colors.surface, colors.accent, lift * .055f),
+                strength = .52f, raised = true, emphasis = lift),
         decorator = { input ->
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp),

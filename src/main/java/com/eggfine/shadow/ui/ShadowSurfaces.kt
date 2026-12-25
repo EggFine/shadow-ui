@@ -1,23 +1,23 @@
 package com.eggfine.shadow.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -32,10 +32,27 @@ fun ShadowSurface(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val action = if (onClick == null) Modifier else Modifier.shadowAction(onClick)
+    ShadowCard(modifier, onClick = onClick, content = content)
+}
+
+/** Raised optical surface. Optional emphasis changes the material, never the content contrast. */
+@Composable
+fun ShadowCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    emphasized: Boolean = false,
+    interactionSource: MutableInteractionSource? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val source = interactionSource ?: remember { MutableInteractionSource() }
+    val colors = Shadow.colors
+    val action = if (onClick == null) Modifier else Modifier.glassAction(source, onClick)
+    val strength = if (onClick == null) .23f else .44f
+    val tint = if (!emphasized) 0f else if (colors.canvas.luminance() > .42f) .034f else .052f
     Column(
-        modifier.fillMaxWidth().then(action).clip(RoundedCornerShape(ShadowDimensions.surfaceRadius))
-            .background(Shadow.colors.surface),
+        modifier.fillMaxWidth().then(action)
+            .glassSurface(ShadowDimensions.surfaceRadius, lerp(colors.surface, colors.accent, tint),
+                strength = strength, raised = true, interaction = if (onClick == null) null else source),
         content = content,
     )
 }
@@ -70,11 +87,15 @@ fun ShadowIconButton(
     modifier: Modifier = Modifier,
     icon: @Composable () -> Unit,
 ) {
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-            .semantics { contentDescription = description }.shadowAction(onClick),
+            .semantics { contentDescription = description }.glassAction(source, onClick),
         contentAlignment = Alignment.Center,
-    ) { icon() }
+    ) {
+        Box(Modifier.size(37.dp).glassSurface(18.5.dp, strength = .48f, interaction = source),
+            contentAlignment = Alignment.Center) { icon() }
+    }
 }
 
 /** State stays with the owner, allowing independent rows or a single open accordion. */
@@ -141,13 +162,14 @@ fun ShadowCategoryTile(
     changed: Boolean = false,
     preview: @Composable BoxScope.() -> Unit,
 ) {
-    ShadowSurface(modifier, onClick = onClick) {
+    val source = remember { MutableInteractionSource() }
+    ShadowCard(modifier, onClick = onClick, emphasized = changed, interactionSource = source) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 15.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Box(
-                Modifier.fillMaxWidth().height(68.dp).clearAndSetSemantics {},
+                Modifier.fillMaxWidth().height(68.dp).clearAndSetSemantics {}.shadowRefraction(source),
                 contentAlignment = Alignment.Center,
                 content = preview,
             )
@@ -162,39 +184,6 @@ fun ShadowCategoryTile(
 }
 
 @Composable
-fun ShadowOptionRow(
-    title: String,
-    selected: Boolean,
-    onSelect: () -> Unit,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-    enabled: Boolean = true,
-    leading: (@Composable () -> Unit)? = null,
-) {
-    val amount by animateFloatAsState(if (selected) 1f else 0f, spring(stiffness = 720f), label = "Selected")
-    val colors = Shadow.colors
-    val tone by animateColorAsState(if (selected) colors.accent else colors.track, label = "Selection")
-    ShadowRow(
-        title, modifier.selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect,
-            interactionSource = null, indication = null),
-        subtitle, leading = leading,
-    ) {
-        Canvas(Modifier.size(22.dp)) {
-            val radius = size.minDimension * .45f
-            drawCircle(tone, radius, style = Stroke(1.6.dp.toPx()))
-            if (amount > 0f) {
-                drawCircle(tone, radius * amount.coerceAtMost(1f))
-                val check = colors.onAccent.copy(alpha = amount.coerceIn(0f, 1f))
-                val w = size.width
-                val corner = Offset(.43f*w, .66f*w)
-                drawLine(check, Offset(.25f*w, .5f*w), corner, 1.8.dp.toPx(), StrokeCap.Round)
-                drawLine(check, corner, Offset(.75f*w, .35f*w), 1.8.dp.toPx(), StrokeCap.Round)
-            }
-        }
-    }
-}
-
-@Composable
 fun ShadowButton(
     label: String,
     modifier: Modifier = Modifier,
@@ -203,11 +192,17 @@ fun ShadowButton(
     onClick: () -> Unit,
 ) {
     val c = Shadow.colors
-    val action = if (enabled) Modifier.shadowAction(onClick)
+    val source = remember { MutableInteractionSource() }
+    val action = if (enabled) Modifier.glassAction(source, onClick)
         else Modifier.semantics { role = Role.Button; disabled() }
+    val base = when {
+        !enabled -> c.selected
+        primary -> c.accent
+        else -> lerp(c.surface, c.accent, .045f)
+    }
     Box(
-        modifier.then(action).clip(RoundedCornerShape(16.dp))
-            .background(if (primary && enabled) c.accent else c.surface)
+        modifier.then(action)
+            .glassSurface(ShadowDimensions.controlRadius, base, .66f, interaction = source, enabled = enabled)
             .heightIn(min = 48.dp).padding(horizontal = 10.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -226,8 +221,9 @@ fun ShadowConfirmation(
     message: String? = null,
 ) {
     Dialog(onDismissRequest = onDismiss) {
+        val scroll = rememberScrollState()
         ShadowSurface(Modifier.widthIn(max = 420.dp)) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.verticalScroll(scroll).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 ShadowText(title, Modifier.semantics { heading() }, style = Shadow.type.title)
                 if (message != null) ShadowText(message, style = Shadow.type.label, color = Shadow.colors.muted)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

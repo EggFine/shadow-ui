@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.eggfine.shadow"
-version = "0.3.1"
+version = "0.4.0"
 
 android {
     namespace = "com.eggfine.shadow.ui"

@@ -90,7 +90,8 @@ internal suspend fun PointerInputScope.trackNavigation(
                 val dx = abs(pointer.position.x - down.position.x)
                 val dy = abs(pointer.position.y - down.position.y)
                 if (pointer.isConsumed || event.changes.size > 1 || dy > size.height * 1.15f) cancelled = true
-                if (!motion.dragging && dy > viewConfiguration.touchSlop && dy > dx) cancelled = true
+                // A segment may live in a vertically scrolling sheet. Let its parent take this gesture.
+                if (!motion.dragging && dy > viewConfiguration.touchSlop && dy > dx) break
                 if (cancelled) {
                     pointer.consume()
                     break

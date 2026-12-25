@@ -4,10 +4,8 @@ import android.view.Gravity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15,7 +13,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -51,8 +48,8 @@ fun ShadowSheet(
                 .graphicsLayer {
                     alpha = entrance.value
                     translationY = (1f - entrance.value) * 22.dp.toPx()
-                }.clip(RoundedCornerShape(ShadowDimensions.surfaceRadius + 4.dp))
-                .background(colors.surface).semantics { paneTitle = title },
+                }.glassSurface(ShadowDimensions.surfaceRadius + 4.dp, strength = .55f)
+                .semantics { paneTitle = title },
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 20.dp, end = 6.dp, top = 8.dp, bottom = 4.dp),
@@ -61,7 +58,6 @@ fun ShadowSheet(
                 ShadowText(title, Modifier.weight(1f).semantics { heading() }, style = Shadow.type.title)
                 ShadowIconButton(closeLabel, onClick = onDismiss) {
                     Canvas(Modifier.size(30.dp)) {
-                        drawCircle(colors.selected)
                         val a = center * .33f
                         val b = Offset(-a.x, a.y)
                         drawLine(colors.ink, center-a, center+a, 1.7.dp.toPx(), StrokeCap.Round)
