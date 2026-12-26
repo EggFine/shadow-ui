@@ -8,7 +8,7 @@
 <br>
 <br>
 
-<img src="docs/images/version.svg" alt="shadow-ui 0.5.0">
+<img src="docs/images/version.svg" alt="shadow-ui 0.6.0">
 <img src="docs/images/android.svg" alt="Android 13+">
 <img src="docs/images/compose.svg" alt="Jetpack Compose">
 <img src="docs/images/shader.svg" alt="RuntimeShader AGSL">
@@ -66,6 +66,7 @@ shadow-ui 是基于 Jetpack Compose 的 Android UI 组件库。你可以单独�
 | [开关与多选](src/main/java/com/eggfine/shadow/ui/ShadowSelection.kt) | `ShadowSwitch`、`ShadowSwitchRow`、`ShadowCheckbox`、`ShadowCheckboxRow` |
 | [带标签的单行输入](src/main/java/com/eggfine/shadow/ui/ShadowTextField.kt) | `ShadowTextField` 支持错误说明、禁用、占位文字与键盘选项 |
 | [统计与空状态](src/main/java/com/eggfine/shadow/ui/ShadowStatistics.kt) | `ShadowMetric`、`ShadowBarChart`、`ShadowEmptyState` |
+| [进度与操作反馈](src/main/java/com/eggfine/shadow/ui/ShadowProgressRing.kt) | `ShadowProgressRing`、`ShadowActionNotice` |
 | [标签与按钮组](src/main/java/com/eggfine/shadow/ui/ShadowChip.kt) | `ShadowChip`、`ShadowButtonGroup` |
 | [插图与内嵌表面](src/main/java/com/eggfine/shadow/ui/ShadowRefraction.kt) | `Modifier.shadowRefraction()`、`Modifier.shadowInset()` |
 | [按钮与反馈](src/main/java/com/eggfine/shadow/ui/ShadowSurfaces.kt) | `ShadowButton`、`ShadowIconButton`、`ShadowDisclosure`、`ShadowConfirmation` |
@@ -95,7 +96,7 @@ includeBuild("../shadow-ui")
 
 ```kotlin
 dependencies {
-    implementation("com.eggfine.shadow:shadow-ui:0.5.0")
+    implementation("com.eggfine.shadow:shadow-ui:0.6.0")
 }
 ```
 
@@ -103,6 +104,17 @@ dependencies {
 > 组合构建使用本地检出的代码。团队如需固定版本，可以参考 [XGO 的接入方式](https://github.com/EggFine/XGO/blob/main/settings.gradle.kts)，用 Git 子模块记录提交。
 
 ## 用法示例
+
+### 0.6.0 进度与操作反馈
+
+`ShadowProgressRing` 接受 0 到 1 的进度和无障碍说明。可用中心插槽放置图标。操作提示使用 `ShadowActionNotice`，由调用方管理显示时间。
+
+```kotlin
+ShadowProgressRing(0.75f, "已选 3 项，共 4 项") {
+    ShadowText("3/4")
+}
+ShadowActionNotice("选择已更新", "撤销", onAction = { restoreSelection() })
+```
 
 ### 0.5.0 输入与统计组件
 
