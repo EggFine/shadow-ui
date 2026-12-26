@@ -8,7 +8,7 @@
 <br>
 <br>
 
-<img src="docs/images/version.svg" alt="shadow-ui 0.4.1">
+<img src="docs/images/version.svg" alt="shadow-ui 0.5.0">
 <img src="docs/images/android.svg" alt="Android 13+">
 <img src="docs/images/compose.svg" alt="Jetpack Compose">
 <img src="docs/images/shader.svg" alt="RuntimeShader AGSL">
@@ -64,6 +64,8 @@ shadow-ui 是基于 Jetpack Compose 的 Android UI 组件库。你可以单独�
 | [选择框](src/main/java/com/eggfine/shadow/ui/ShadowSelectRow.kt)与[分段选择](src/main/java/com/eggfine/shadow/ui/ShadowSegments.kt) | `ShadowSelectRow`、`ShadowSegments` |
 | [外观选择](src/main/java/com/eggfine/shadow/ui/ShadowAppearancePicker.kt) | `ShadowAppearancePicker`，在卡片中点击或拖动切换跟随系统、浅色和深色。宽度不足时优先保留文字。 |
 | [开关与多选](src/main/java/com/eggfine/shadow/ui/ShadowSelection.kt) | `ShadowSwitch`、`ShadowSwitchRow`、`ShadowCheckbox`、`ShadowCheckboxRow` |
+| [带标签的单行输入](src/main/java/com/eggfine/shadow/ui/ShadowTextField.kt) | `ShadowTextField` 支持错误说明、禁用、占位文字与键盘选项 |
+| [统计与空状态](src/main/java/com/eggfine/shadow/ui/ShadowStatistics.kt) | `ShadowMetric`、`ShadowBarChart`、`ShadowEmptyState` |
 | [标签与按钮组](src/main/java/com/eggfine/shadow/ui/ShadowChip.kt) | `ShadowChip`、`ShadowButtonGroup` |
 | [插图与内嵌表面](src/main/java/com/eggfine/shadow/ui/ShadowRefraction.kt) | `Modifier.shadowRefraction()`、`Modifier.shadowInset()` |
 | [按钮与反馈](src/main/java/com/eggfine/shadow/ui/ShadowSurfaces.kt) | `ShadowButton`、`ShadowIconButton`、`ShadowDisclosure`、`ShadowConfirmation` |
@@ -93,7 +95,7 @@ includeBuild("../shadow-ui")
 
 ```kotlin
 dependencies {
-    implementation("com.eggfine.shadow:shadow-ui:0.4.1")
+    implementation("com.eggfine.shadow:shadow-ui:0.5.0")
 }
 ```
 
@@ -101,6 +103,39 @@ dependencies {
 > 组合构建使用本地检出的代码。团队如需固定版本，可以参考 [XGO 的接入方式](https://github.com/EggFine/XGO/blob/main/settings.gradle.kts)，用 Git 子模块记录提交。
 
 ## 用法示例
+
+### 0.5.0 输入与统计组件
+
+输入框的标签保持可见。校验、格式化与数据保存由调用方处理。柱状图以最大正值作为上界，空列表、全零和负数都可安全显示。列表按时间从左到右排列，点按和无障碍调整操作都会回调柱子的索引。
+
+```kotlin
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.eggfine.shadow.ui.*
+
+@Composable
+fun WeeklyCounts(values: List<Long>) {
+    var title by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf<Int?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ShadowTextField("标题", title, { title = it }, placeholder = "本周次数")
+        if (values.isEmpty()) {
+            ShadowEmptyState("暂无记录", "记录将在这里显示")
+        } else {
+            val active = selected?.takeIf { it in values.indices } ?: values.lastIndex
+            ShadowCard {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ShadowMetric(title.ifBlank { "本周次数" }, values[active].toString(), emphasized = true)
+                    ShadowBarChart(values, "第 ${active + 1} 天，共 ${values[active]} 次",
+                        Modifier.height(96.dp), active) { selected = it }
+                }
+            }
+        }
+    }
+}
+```
 
 ### 开关、选择框和多选项
 
